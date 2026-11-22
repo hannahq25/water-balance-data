@@ -50,8 +50,16 @@ end
 begin
     g = "02334885" #02330450"
     train_st = Date(1984,10,1)
-    train_end = Date(2024,9,30)
+    train_end = Date(2016,9,30)
+    test_st = Date(2016,10,1)
+    test_end = Date(2024,9,30)
 end
+
+# ╔═╡ 08004dba-686b-49d0-9a0f-97924e0fec9e
+(train_end - train_st).value/100*80
+
+# ╔═╡ 1a2a17d6-75a3-4eae-973d-df92d4923d50
+Day(11687)+train_st
 
 # ╔═╡ 8cfbe3eb-dc8b-466a-b529-2cc1870a2c1d
 #=linear reference on time t & t-1
@@ -259,6 +267,12 @@ begin
 	"get flow_mm to estimate average runoff per day"
 end
 
+# ╔═╡ a427ad0a-28f4-439f-b943-2f6755dba1e4
+[d_results[g].date .== Date(2009, 9, 21), :]
+
+# ╔═╡ 9cd46363-84ea-432b-83a8-b93317607a95
+d_gages[g].fp_ridge
+
 # ╔═╡ b2905724-ef8f-4c72-8684-94d000d349d2
 function reshape_raster(r::Raster, day_shifts)
     r_array = Array(r) #X, Y, Ti, nc parameter name (for example, RUNOFF)
@@ -323,7 +337,7 @@ for g in USGS_Gages
 						 colormap = :Blues, 
 						 xlims = ext.X, 
 						 ylims = ext.Y, 
-						 clims = (-2, 2), 
+						 clims = (-0.05, .1), 
 						 title = labels, 
 						 formatter = (_...) -> "")
 			push!(beta_grids, (g, regress_type, max_t, β_grid, hm))
@@ -336,7 +350,15 @@ end
 end
 
 # ╔═╡ 6067067b-6abe-4497-9eae-6b7359f80904
-beta_grids[4][5]
+beta_grids[9][5]
+
+# ╔═╡ dd3db059-d970-452d-9e1a-65a356d2b890
+for i = 1:length(beta_grids)
+	@info "$i, $(beta_grids[i][2]), max t of $(beta_grids[i][3])"
+end
+
+# ╔═╡ b99883f6-b4fd-4c40-979e-9a8a9412c9ee
+beta_grids[4][1]
 
 # ╔═╡ 5238a9f4-f810-4649-85d8-5517ab7ee3b2
 function get_value_over_time(r, out_col, agg_function)
@@ -350,7 +372,7 @@ function get_value_over_time(r, out_col, agg_function)
 end
 
 # ╔═╡ 454818ec-fb7e-4aee-bfd6-deac02ea6ac3
-get_value_over_time(beta_grids[4][4], :linear, median)
+get_value_over_time(beta_grids[12][4], :linear, median)
 
 # ╔═╡ 54fbf95d-3ece-4c3f-9994-26bf9c920942
 function get_xys(polygon)
@@ -399,24 +421,31 @@ end
 # ╔═╡ 223d16e1-1282-4e42-965a-dfd86bbb1b63
 #linear regression
 begin
-    ts_lin = []
-    for t = 0:5
-        push!(ts_lin, t)
-        max_t = max(ts_lin...)
+
+    for g in USGS_Gages
+        @info "$(d_gages[g].name) "
+        ts_lin = []
         #@info "0 through $max_t"
-        for g in USGS_Gages
+        for t = 0:5
+            push!(ts_lin, t)
+            max_t = max(ts_lin...)
             #@info "$g"
             df_y_full = copy(d_results[g]) #date, gage_flow_mm, wb_runoff_mm
             df_x_full, cols_X = reshape_raster(d_gages[g].wb_ras.RUNOFF, ts_lin)
             df_full = innerjoin(df_x_full, df_y_full, on = :date)
             df_filtered_on_date = df_full[(df_full.date .>= train_st) .& 
                                             (df_full.date .<= train_end),:]
+
             
             Xs_train = select(df_filtered_on_date, cols_X)
             Xs_all = select(df_full, cols_X)
+
             count_xs = size(Xs_train,2) 
+            
             Ys_train = df_filtered_on_date.gage_flow_mm
             Ys_all = df_full.gage_flow_mm
+
+            
             model = LinearRegressor()
             mach  = machine(model, Xs_train, Ys_train)
             fit!(mach, verbosity = 0)
@@ -425,19 +454,24 @@ begin
             fp = t ==0 ? new_fp : [d_gages[g].fp_lin; new_fp]
             
             d_gages[g] = merge(d_gages[g], (fp_lin = fp,))
-            ŷ  = predict(mach, Xs_all)
-            if length(d_results[g].date) == length(ŷ)
-                d_results[g][:,"linear_thru_t$t"] = ŷ
+            full_yhat = predict(mach, Xs_all)
+            if length(d_results[g].date) == length(full_yhat)
+                d_results[g][:,"linear_thru_t$t"] = full_yhat
             else
                 @info "length of results dataframe and ŷ don't match, didn't add"
             end
-            e = Ys_all .- ŷ
-            l1_norm  = norm(e, 1)          # Sum of absolute residuals: sum(|e_i|)
-            l2_norm  = norm(e, 2)          # Euclidean distance: sqrt(sum(e_i^2))
-            r2 = R²(d_results[g].gage_flow_mm, d_results[g][:,"linear_thru_t$t"])
-    		@info "$(d_gages[g].name) (t=through $t) r2: $r2"	
+
+            df_filtered_on_test = df_full[(df_full.date .>= test_st) .& 
+                (df_full.date .<= test_end),:]
+            Xs_test = select(df_filtered_on_test, cols_X)
+            Ys_test = df_filtered_on_test.gage_flow_mm
+            ŷ  = predict(mach, Xs_test)
+            r2 = round(R²(Ys_test, ŷ); sigdigits = 2)
+    		#@info "$(d_gages[g].name) (t=through $t) r2: $r2"	
+            @info"["*"$(r2)"*"],"
         end
     end
+[0.08], [0.43], [0.43], [0.43], [0.43],  [0.43],
 "add linear weights on ts"
 end	
 
@@ -445,11 +479,14 @@ end
 #ridge regression 0.001
 begin
     for lambda = [0.001, 0.01, .1]
-    ts_ridge = []
-    for t = 0:5
-        push!(ts_ridge, t)
-        max_t = max(ts_ridge...)
-        for g in USGS_Gages
+    @info "lambda = $lambda "
+    for g in USGS_Gages
+        @info "$(d_gages[g].name) "
+        ts_ridge = []
+        #@info "0 through $max_t"
+        for t = 0:5
+            push!(ts_ridge, t)
+            max_t = max(ts_ridge...)
             df_y_full = df_y_full = copy(d_results[g]) #date, gage_flow_mm, wb_runoff_mm
             df_x_full, cols_X = reshape_raster(d_gages[g].wb_ras.RUNOFF, ts_ridge)
             #@info "$cols_X"
@@ -468,21 +505,26 @@ begin
             fit!(mach, verbosity = 0)
             
             new_fp = [("ridge w lambda $lambda", max_t, fitted_params(mach))]           
-            fp = max_t ==0 ? new_fp : [d_gages[g].fp_ridge; new_fp]
+            fp = lambda ==0.001 ? new_fp : [d_gages[g].fp_ridge; new_fp]
             
             d_gages[g] = merge(d_gages[g], (fp_ridge = fp,))
-            ŷ  = predict(mach, Xs_all)
-            if length(d_results[g].date) == length(ŷ)
-                d_results[g][:,"ridge_t$(max_t)_λ$lambda"] = ŷ
+            full_yhat = predict(mach, Xs_all)
+            if length(d_results[g].date) == length(full_yhat)
+                d_results[g][:,"ridge_thru_t$t"] = full_yhat
             else
                 @info "length of results dataframe and ŷ don't match, didn't add"
             end
-            e = Ys_all .- ŷ
-            l1_norm  = norm(e, 1)          # Sum of absolute residuals: sum(|e_i|)
-            l2_norm  = norm(e, 2)          # Euclidean distance: sqrt(sum(e_i^2))
-            r2 = R²(d_results[g].gage_flow_mm, 
-                    d_results[g][:,"ridge_t$(max_t)_λ$lambda"])
-    		@info "$(d_gages[g].name) lambda = $lambda (t=0 through $max_t) r2: $r2"	
+
+            df_filtered_on_test = df_full[(df_full.date .>= test_st) .& 
+                (df_full.date .<= test_end),:]
+            Xs_test = select(df_filtered_on_test, cols_X)
+            Ys_test = df_filtered_on_test.gage_flow_mm
+            ŷ  = predict(mach, Xs_test)
+            r2 = round(R²(Ys_test, ŷ); sigdigits = 2)
+    		#@info "$(d_gages[g].name) (t=through $t) r2: $r2"	
+            @info"["*"$(r2)"*"],"
+            
+    		#@info "$(d_gages[g].name) lambda = $lambda (t=0 through $max_t) r2: $r2"	
         end
     end
     end
@@ -493,11 +535,14 @@ end
 #lasso regression
 begin
     for lambda = [0.001, 0.01, .1]
-    ts_lasso = []
-    for t = 0:5
-        push!(ts_lasso, t)
-        max_t = max(ts_lasso...)
+        @info "lambda = $lambda "
         for g in USGS_Gages
+            @info "$(d_gages[g].name) "
+            #@info "0 through $max_t"
+        ts_lasso = []
+        for t = 0:5
+            push!(ts_lasso, t)
+            max_t = max(ts_lasso...)
             df_y_full = df_y_full = copy(d_results[g]) #date, gage_flow_mm, wb_runoff_mm
             df_x_full, cols_X = reshape_raster(d_gages[g].wb_ras.RUNOFF, ts_lasso)
             #@info "$cols_X"
@@ -522,18 +567,21 @@ begin
             
             d_gages[g] = merge(d_gages[g], (fp_lasso = fp,))           
             
-            ŷ  = predict(mach, Xs_all)
-            if length(d_results[g].date) == length(ŷ)
-                d_results[g][:,"lasso_t$(max_t)_λ$lambda"] = ŷ
+            full_yhat = predict(mach, Xs_all)
+            if length(d_results[g].date) == length(full_yhat)
+                d_results[g][:,"linear_thru_t$t"] = full_yhat
             else
                 @info "length of results dataframe and ŷ don't match, didn't add"
             end
-            e = Ys_all .- ŷ
-            l1_norm  = norm(e, 1)          # Sum of absolute residuals: sum(|e_i|)
-            l2_norm  = norm(e, 2)          # Euclidean distance: sqrt(sum(e_i^2))
-            r2 = R²(d_results[g].gage_flow_mm, 
-                    d_results[g][:,"ridge_t$(max_t)_λ$lambda"])
-    		@info "$(d_gages[g].name) lambda = $lambda (t=0 through $t) r2: $r2"	
+
+            df_filtered_on_test = df_full[(df_full.date .>= test_st) .& 
+                (df_full.date .<= test_end),:]
+            Xs_test = select(df_filtered_on_test, cols_X)
+            Ys_test = df_filtered_on_test.gage_flow_mm
+            ŷ  = predict(mach, Xs_test)
+            r2 = round(R²(Ys_test, ŷ); sigdigits = 2)
+    		#@info "$(d_gages[g].name) (t=through $t) r2: $r2"	
+            @info"["*"$(r2)"*"],"	
         end
     end
     end
@@ -543,10 +591,11 @@ end
 # ╔═╡ 9d125022-3ab1-4566-aa9d-170a8e0e86f3
 begin #time plot
 	#test map
-	gage = USGS_Gages[2]
+	gage = USGS_Gages[1]
+	@info "$gage"
 	dt_ranges = [(Date(2009, 1, 1), Date(2009, 12, 30)), #1
 				(Date(2009, 9, 15), Date(2009, 9, 30)),   #2
-				(Date(2009, 10, 1), Date(2009, 10, 30))   #3
+				(Date(2024, 1, 1), Date(2024, 1, 31))   #3
 				]
 	
 	p1 = plot(d_results[gage].date, d_results[gage].gage_flow_mm, label="Gage")
@@ -556,8 +605,8 @@ begin #time plot
 		  label="Linear Regression on Time t",
 		 xlims = dt_ranges[3])
 	plot!(d_results[gage].date, d_results[gage].linear_thru_t5, 
-		  label="Linear Regression on Time t through 5",
-		 xlims = dt_ranges[2])
+		  label="Linear Regression on Time t through t-5",
+		 xlims = dt_ranges[3])
 	#"Test Plot"
 end
 
@@ -3311,22 +3360,28 @@ version = "1.13.0+0"
 # ╟─ee63382d-ddf1-495c-9c74-a2a7f068144b
 # ╠═4938273e-bbe4-4a09-a08b-af12151de799
 # ╠═e521b9c8-b24b-4578-a898-665106c4c1ca
+# ╠═a427ad0a-28f4-439f-b943-2f6755dba1e4
 # ╠═dc836a31-21e8-4768-afcd-749cc24a38da
 # ╠═018585c9-8ac6-4729-ac57-5ca5a10edff3
 # ╠═3d6ecdb1-7f61-41a2-b973-c9ba1555e06a
+# ╠═08004dba-686b-49d0-9a0f-97924e0fec9e
+# ╠═1a2a17d6-75a3-4eae-973d-df92d4923d50
 # ╠═527df240-06bc-4243-aad2-a3693345e8f4
 # ╠═223d16e1-1282-4e42-965a-dfd86bbb1b63
 # ╠═32fdddb1-a614-4576-b2d9-0755b6165ede
 # ╠═e63dc71f-39d5-441f-9ee9-fd6322a80841
+# ╠═9cd46363-84ea-432b-83a8-b93317607a95
 # ╠═ad1e0615-9120-40ea-a6d0-5b98f805b39c
 # ╠═6067067b-6abe-4497-9eae-6b7359f80904
+# ╠═dd3db059-d970-452d-9e1a-65a356d2b890
+# ╠═b99883f6-b4fd-4c40-979e-9a8a9412c9ee
 # ╠═454818ec-fb7e-4aee-bfd6-deac02ea6ac3
 # ╟─8cfbe3eb-dc8b-466a-b529-2cc1870a2c1d
 # ╟─2fd38e31-6525-41bc-a147-78caa9398de8
 # ╟─74846e9e-85fc-4f62-b932-77dd5ab36c1f
 # ╟─dcf0d2d3-2f66-4fd5-a5a9-f9d5088970d2
 # ╟─ba26fc38-7260-423d-a248-1114c2d617cd
-# ╟─30877b35-d5a4-4499-b03b-40cbb497a35c
+# ╠═30877b35-d5a4-4499-b03b-40cbb497a35c
 # ╟─500e3780-bf7e-412e-b6d2-26293f27996f
 # ╟─5e44e711-2893-4f37-a619-c5ebcd1aa871
 # ╟─77b9a4e7-4c6f-4298-8c02-64eebf30ec33
@@ -3334,7 +3389,7 @@ version = "1.13.0+0"
 # ╟─042fe623-d78b-4860-a421-93327ecd32cf
 # ╟─5238a9f4-f810-4649-85d8-5517ab7ee3b2
 # ╟─54fbf95d-3ece-4c3f-9994-26bf9c920942
-# ╟─c8c4abdf-d7f2-46f5-9d72-dc4d1b19b0ae
+# ╠═c8c4abdf-d7f2-46f5-9d72-dc4d1b19b0ae
 # ╠═9d125022-3ab1-4566-aa9d-170a8e0e86f3
 # ╠═d2e9a0d1-debc-4fb5-83a3-fbf1275de413
 # ╠═3405cc95-cdfa-4581-ad49-ce36b054db7c
