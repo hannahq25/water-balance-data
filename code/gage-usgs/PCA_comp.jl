@@ -98,7 +98,12 @@ function fit_models(daily)
 	y_test = y[test]
 
 	x_norm, y_norm = normalize(x_train, y_train)
-	x_norm_test, y_norm_test = normalize(x_test, y_test)
+
+	x_norm_test = zero(x_test)
+	for c in 1:size(x_test, 2)
+		x_norm_test[:, c] = (x_test[:, c] .- mean(x_train[:, c])) ./ std(x_train[:, c])
+	end
+	y_norm_test = (y_test .- mean(y_train)) ./ std(y_train)
 
 	F = svd(transpose(x_norm))
 	U = F.U[:, 1:n_pc]
@@ -120,11 +125,11 @@ function fit_models(daily)
 
 	ŷ_daily_all = zeros(length(y))
 	ŷ_daily_all[train] = ŷ_train_all .* std(y_train) .+ mean(y_train)
-	ŷ_daily_all[test] = ŷ_test_all .* std(y_test) .+ mean(y_test)
+	ŷ_daily_all[test] = ŷ_test_all .* std(y_train) .+ mean(y_train)
 
 	ŷ_daily_pca = zeros(length(y))
 	ŷ_daily_pca[train] = ŷ_train_pca .* std(y_train) .+ mean(y_train)
-	ŷ_daily_pca[test] = ŷ_test_pca .* std(y_test) .+ mean(y_test)
+	ŷ_daily_pca[test] = ŷ_test_pca .* std(y_train) .+ mean(y_train)
 
 	return (daily = daily, y = y, train = train, test = test, y_train = y_train,
 		y_test = y_test, F = F, β_all = β_all, β_pca = β_pca,
@@ -187,8 +192,6 @@ function scatter_figure(m, gage_name)
 		markersize = 3, markerstrokewidth = 0, alpha = 0.5, label = "test")
 	plot!(pca_plot, [0, max_runoff], [0, max_runoff], label = :none)
 
-	plot!(all_plot, size = (400, 360))
-	savefig(all_plot, joinpath(figure_folder, gage_name * "_regression_daily_all.png"))
 	plot!(pca_plot, size = (400, 360))
 	savefig(pca_plot, joinpath(figure_folder, gage_name * "_regression_daily_pca.png"))
 
