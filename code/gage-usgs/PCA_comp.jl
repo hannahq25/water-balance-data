@@ -192,14 +192,13 @@ function scatter_figure(m, gage_name)
 		markersize = 3, markerstrokewidth = 0, alpha = 0.5, label = "test")
 	plot!(pca_plot, [0, max_runoff], [0, max_runoff], label = :none)
 
-	plot!(pca_plot, size = (400, 360))
-	savefig(all_plot_plot, joinpath(figure_folder, gage_name * "_regression_daily_pca.png"))
+	plot!(all_plot, size = (400, 360))
+	savefig(all_plot, joinpath(figure_folder, gage_name * "_regression_daily_all.png"))
 	plot!(pca_plot, size = (400, 360))
 	savefig(pca_plot, joinpath(figure_folder, gage_name * "_regression_daily_pca.png"))
 
 	fig = plot(all_plot, pca_plot, layout = (1, 2), size = (800, 360), dpi = 300,
 		left_margin = 4Plots.mm, bottom_margin = 4Plots.mm)
-	savefig(fig, joinpath(figure_folder, gage_name * "_pca_regression_daily.png"))
 	return fig
 end
 
