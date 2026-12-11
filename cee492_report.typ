@@ -662,7 +662,7 @@ Every fourth year of the record (1988, 1992, and so on through 2024) was withhel
 A principal component analysis (PCA) was performed by applying a singular value decomposition to the standardized training data. The loadings of the first three components are summarized in @pca-loadings.
 
 #figure(
-  placement: auto,
+  placement: bottom,
   scope: "parent",
   table(
     columns: (2.2fr, 1fr, 1fr, 1fr, 1fr, 1fr, 1fr),
@@ -679,6 +679,28 @@ A principal component analysis (PCA) was performed by applying a singular value 
   ),
   caption: [Principal Component Loadings],
 ) <pca-loadings>
+
+#figure(
+  placement: top,
+  grid(
+    columns: 1,
+    gutter: 0.8em,
+    image("figures/suwanee_regression_daily_all.png", width: 100%),
+    image("figures/helen_regression_daily_all.png", width: 100%),
+  ),
+  caption: [Predicted vs. Observed Daily Runoff using All Four Variables, Suwanee Creek Watershed (top) and Chattahoochee River at Helen Watershed (bottom)],
+) <pca-daily-all>
+
+#figure(
+  placement: top,
+  grid(
+    columns: 1,
+    gutter: 0.8em,
+    image("figures/suwanee_regression_daily_pca.png", width: 100%),
+    image("figures/helen_regression_daily_pca.png", width: 100%),
+  ),
+  caption: [Predicted vs. Observed Daily Runoff using Three Principal Components, Suwanee Creek Watershed (top) and Chattahoochee River at Helen Watershed (bottom)],
+) <pca-daily-pca>
 
 A loading closer to 1 (or −1) indicates a larger contribution of a variable to a component, while a loading closer to 0 indicates a smaller contribution. The first component is weighted almost equally on the three precipitation variables and is interpreted as the overall amount of recent rainfall. The second component mostly consists of the fractional impervious area. Lastly, the third component consists mainly of one-day precipitation and three-day precipitation with opposite signs, which can be interpreted as the timing of the rainfall.
 
@@ -731,51 +753,28 @@ The coefficients of determination are summarized in @pca-r2 and the fitted coeff
   caption: [Regression Coefficients for the Standardized Variables and Principal Components],
 ) <pca-coeff>
 
+#figure(
+  placement: top,
+  grid(
+    columns: 1,
+    gutter: 0.8em,
+    image("figures/suwanee_pca_sept2009.png", width: 100%),
+    image("figures/helen_pca_sept2009.png", width: 100%),
+  ),
+  caption: [Observed and Predicted Daily Runoff during September 2009, Suwanee Creek Watershed (top) and Chattahoochee River at Helen Watershed (bottom)],
+) <pca-sept2009>
+
 The $R^2$ values range from 0.52 to 0.59 at Suwanee Creek and from 0.39 to 0.43 at Helen. The values for the testing data are similar to those for the training data, indicating that the models are not overfitted to the training years. The $R^2$ of the PCA regression is equal to or slightly lower than that of the regression on all four variables at both watersheds, since one fewer input variable is used.
 
 In the regression on all four variables, the largest coefficient is from the two-day precipitation at Suwanee Creek and the three-day precipitation at Helen, which indicates that runoff responds to rainfall more slowly at Helen. In the PCA regression, the negative coefficient of PC3, together with its positive loading on one-day precipitation and negative loading on three-day precipitation, means that runoff is higher when the rain fell on the preceding days than when it fell on the same day. This is consistent with the water balance regression, in which the largest improvement was seen by including the previous day.
 
 The coefficient of the fractional impervious area component (PC2) is 0.03 at Suwanee Creek and 0.07 at Helen. An effect of urbanization on daily runoff was therefore not detected at Suwanee Creek, even though the fractional impervious area increased substantially. Additionally, the coefficient is seen to be larger at Helen, where the fractional impervious area barely changed over time, so it cannot be attributed to urbanization. The lack of a detected effect may be due to the form of a linear model, in which a given level of imperviousness can only add a fixed amount of runoff, whereas imperviousness is expected to increase the runoff produced per unit of rainfall.
 
-#figure(
-  placement: auto,
-  scope: "parent",
-  grid(
-    columns: (1fr, 1fr),
-    gutter: 1em,
-    image("figures/suwanee_regression_daily_all.png", width: 100%),
-    image("figures/helen_regression_daily_all.png", width: 100%),
-  ),
-  caption: [Predicted vs. Observed Daily Runoff using All Four Variables, Suwanee Creek Watershed (left) and Chattahoochee River at Helen Watershed (right)],
-) <pca-daily-all>
-
-#figure(
-  placement: auto,
-  scope: "parent",
-  grid(
-    columns: (1fr, 1fr),
-    gutter: 1em,
-    image("figures/suwanee_regression_daily_pca.png", width: 100%),
-    image("figures/helen_regression_daily_pca.png", width: 100%),
-  ),
-  caption: [Predicted vs. Observed Daily Runoff using Three Principal Components, Suwanee Creek Watershed (left) and Chattahoochee River at Helen Watershed (right)],
-) <pca-daily-pca>
-
 The observed and predicted daily runoff for the September 2009 storm are shown in @pca-sept2009. This is the same storm shown in the water balance regression section, and it falls within the training years. The observed runoff at Suwanee Creek peaked at approximately 66 mm on September 21, whereas the predicted peaks were approximately 24 mm for the regression on all four variables and 21 mm for the PCA regression, one day later. At Helen, the observed peak of approximately 21 mm on September 21 was predicted as approximately 18 mm on the same day, although the runoff in the days before the storm was overpredicted.
 
-#figure(
-  placement: auto,
-  scope: "parent",
-  grid(
-    columns: (1fr, 1fr),
-    gutter: 1em,
-    image("figures/suwanee_pca_sept2009.png", width: 100%),
-    image("figures/helen_pca_sept2009.png", width: 100%),
-  ),
-  caption: [Observed and Predicted Daily Runoff during September 2009, Suwanee Creek Watershed (left) and Chattahoochee River at Helen Watershed (right)],
-) <pca-sept2009>
-
 Two limitations can be identified: (1) days with low runoff tend to be overpredicted at both gages, and (2) days with the highest runoff are underpredicted, as shown by the points falling below the line at high observed runoff and above the line at low observed runoff in @pca-daily-all and @pca-daily-pca, and by the comparison for the September 2009 storm.
+
+#place.flush()
 
 ==  Decision Tree with Feature Selection and Cross Validation
 
