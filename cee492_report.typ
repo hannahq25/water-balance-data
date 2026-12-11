@@ -323,22 +323,22 @@ The U.S. Army Corps of Engineers (USACE) provides a lookup table for CN values b
   
   #figure(
   caption: [Mean Fractional Impervious Area by Watershed in Gwinnett County, GA],
-  image("figures/land-cover/FctImp_meanByWatershed.png", width: 100%),
+  image("figures/land-cover/FctImp_meanByWatershed.png", width: 80%),
 ) <fctimpgraph>
 
 #figure(
   caption: [Percentage of Medium Intensity Developed Land Cover by Watershed in Gwinnett County, GA],
-  image("figures/land-cover/DevelopedMediumIntensity_percentByWatershed.png", width: 100%),
+  image("figures/land-cover/DevelopedMediumIntensity_percentByWatershed.png", width: 80%),
 ) <medintdevgraph>
 
 #figure(
   caption: [Percentage of Deciduous Forest Land Cover by Watershed in Gwinnett County, GA],
-  image("figures/land-cover/DeciduousForest_percentByWatershed.png", width: 100%),
+  image("figures/land-cover/DeciduousForest_percentByWatershed.png", width: 80%),
 ) <decforestgraph>
 
 #figure(
   caption: [Mean Curve Number by Watershed in Gwinnett County, GA],
-  image("figures/land-cover/CN_meanByWatershed.png", width: 100%),
+  image("figures/land-cover/CN_meanByWatershed.png", width: 80%),
 ) <cngraph>
 
 Likewise, heatmaps in @fig-fctimp reveal stark differences in fractional impervious area between 1985 and 2024, as well as the spatial distribution of urbanization.
@@ -346,22 +346,13 @@ Likewise, heatmaps in @fig-fctimp reveal stark differences in fractional impervi
 #figure(
   stack(
     dir: ttb,
-    spacing: 0.8em,
+    spacing: 0em,
     image("figures/land-cover/FctImp1985.png", width: 100%),
     image("figures/land-cover/FctImp2024.png", width: 100%),
   ),
   caption: [Fractional Impervious Area in Gwinnett County, GA in 1985 vs 2024],
 ) <fig-fctimp>
-/*
-#figure(
-  image("figures/land-cover/FctImp1985.png", width: 100%),
-)
 
-#figure(
-  caption: [Fractional Impervious Area in Gwinnett County, GA in 1985 vs 2024],
-  image("figures/land-cover/FctImp2024.png", width: 100%),
-)
-*/
  In addition to land use and impervious area, the other factor which determines infiltration capacity for an area is the soil type. The SSURGO data are the only input in determining the maximum potential storage of rainwater within the water balance dataset. It is derived from the AWS variable within the SSURGO dataset and estimates the amount of water that can be stored within the soil that is available to plants. While the maximum AWS used for the water balance dataset is not provided, in general it is possible to estimate the value used by taking the maximum value over time for each grid cell.  By visual comparison on a sample watershed for USGS gage 02207120, the datasets do generally align as shown in @soilwater-comparison.  In general, it appears the maximum soilwater value is higher than the value this project estimated from the SSURGO data.  Therefore we maximized the soilwater data instead of attempting to use the SSURGO data directly.  The differences between the two results are likely due do complications and assumptions made when converting the data between projections and cell sizes. 
 
 #figure(
@@ -648,6 +639,17 @@ The models trained on pre-2010 data had greater error in predicting their testin
     )],
   )
 )
+
+=== Comparison of Results
+
+Precipitation has the highest coefficient in all models, which is consistent with the direct physical relationship between precipitation and runoff. Its coefficients are roughly equal between the two watersheds, suggesting it is equally important in predicting runoff in both watersheds.
+
+Temperature has a greater coefficient in the Chattahoochee watershed's model than in the Suwanee watershed's. This appears to be consistent with the observation that more of the variation in Chattahoochee's normalized stream flow is seasonal, as seen in @normtimeseries.
+
+Fractional impervious area plays a less significant, or perhaps an insignificant, role in the linear model for the Chattahoochee watershed. This is not surprising, since there is close to zero impervious area in the watershed.
+
+All models confirm that precipitation is more strongly correlated with stream flow than temperature and fractional impervious area, and that fractional impervious area is the least important predictor of Gabor-transformed daily runoff. However, the models have relatively low R#super[2] values and, in most cases, large mean absolute percentage error (MAPE) values between predictions and actual data. Nevertheless, the R#super[2] values of linear models on Gabor-transformed data are higher than those of linear models on raw data. In addition, the large errors are generally due to the model underpredicting extreme peaks and troughs in the real data. A linear model on one frequency column of a Gabor-transform would not be able to predict stream flows at other frequencies, but it does offer an interpretable model to understand amplitudes of seasonal or other periodic flows as a function of precipitation, temperature and fractional impervious area.
+
 
 == Multiple Linear Regression Model with Principal Component Analysis
 
